@@ -87,23 +87,10 @@ fi
 
 mkdir -p "$APP_DIR/backend/data" "$DEPLOY_DIR/backups"
 
-# ---------------------------------------------------------------- 4. 判断是否启用隧道
-USE_TUNNEL=0
-if grep -qE '^TUNNEL_TOKEN=.+' "$DEPLOY_DIR/.env" 2>/dev/null; then
-  USE_TUNNEL=1
-  TUNNEL_HOST="$(grep -E '^TUNNEL_HOST=' "$DEPLOY_DIR/.env" | head -1 | cut -d= -f2- || true)"
-  info "检测到 TUNNEL_TOKEN：启用 Cloudflare Tunnel，HTTPS 由 Cloudflare 提供，停用 Caddy"
-  $DOCKER compose stop caddy >/dev/null 2>&1 || true
-fi
-
-# ---------------------------------------------------------------- 5. 构建启动
+# ---------------------------------------------------------------- 4. 构建启动
 cd "$DEPLOY_DIR"
 info "构建并启动（首次约 2~5 分钟）..."
-if [ "$USE_TUNNEL" -eq 1 ]; then
-  $DOCKER compose --profile tunnel up -d --build
-else
-  $DOCKER compose up -d --build
-fi
+$DOCKER compose up -d --build
 
 # ---------------------------------------------------------------- 5. 等待健康检查
 info "等待服务就绪..."
@@ -122,10 +109,7 @@ fi
 
 # ---------------------------------------------------------------- 6. 结果
 PUBLIC_IP="$(curl -fsS --max-time 5 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')"
-if [ "$USE_TUNNEL" -eq 1 ]; then
-  URL="${TUNNEL_HOST:+https://$TUNNEL_HOST}"
-  [ -z "$URL" ] && URL="https://<你的 Cloudflare 域名>（见 Cloudflare 隧道 Public Hostname）"
-elif [ "${SITE_ADDR#:}" != "$SITE_ADDR" ]; then
+if [ "${SITE_ADDR#:}" != "$SITE_ADDR" ]; then
   URL="http://${PUBLIC_IP}"
 else
   URL="https://${SITE_ADDR}"
@@ -134,7 +118,6 @@ fi
 echo
 info "部署完成 ✅  访问地址：$URL"
 info "健康检查：$(cat /tmp/health.json)"
-[ "$USE_TUNNEL" -eq 1 ] && info "查看隧道状态：docker compose logs -f tunnel"
 echo
 cat <<EOF
 常用命令（在 $DEPLOY_DIR 目录）：

@@ -2,9 +2,10 @@
  * 接口层：统一封装对后端的 HTTP 调用，页面其他模块不直接使用 fetch。
  */
 
-// 由后端（8000 端口）托管时走同源请求；否则默认连本机后端，便于前端独立端口调试
+// 页面由后端托管时（含域名 / 反向代理 / Cloudflare 隧道等任意端口）一律走同源请求；
+// 只有用 file:// 直接打开本地 HTML 时才回退到本机后端，便于前端独立调试。
 const DEFAULT_API_BASE =
-  location.port === '8000' ? '' : 'http://127.0.0.1:8000';
+  location.protocol === 'file:' ? 'http://127.0.0.1:8000' : '';
 
 export const API_BASE = localStorage.getItem('zhitou.apiBase') || DEFAULT_API_BASE;
 

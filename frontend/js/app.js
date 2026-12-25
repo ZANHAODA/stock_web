@@ -4,8 +4,8 @@
  * 研报与收藏同样走后端数据库（MySQL 或本地 SQLite）。
  */
 
-import { api } from './api.js';
-import { renderKline, renderSparkline, buildTip, MA_OPTIONS, renderEquity } from './chart.js';
+import { api } from './api.js?v=20261225-api4';
+import { renderKline, renderSparkline, buildTip, MA_OPTIONS, renderEquity } from './chart.js?v=20261225-api4';
 
 const QUOTE_REFRESH_MS = 10000; // 报价轮询间隔（指数 / 个股快照）
 const KLINE_REFRESH_MS = 60000; // K 线刷新间隔

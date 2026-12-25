@@ -169,10 +169,26 @@ def init_db() -> None:
         for ddl in schema:
             db.execute(ddl)
 
-        # 按标题去重，已有库在新增知识点后重启即可补齐
+        # 按标题对齐种子数据：已存在的非自定义文章会同步内容（便于持续完善知识点），
+        # 新增标题则插入。用户自己创建的文章（is_custom=1）不受影响。
         existing_titles = {row["title"] for row in db.query("SELECT title FROM articles")}
         for item in [*SEED_ARTICLES, *KNOWLEDGE_ARTICLES]:
+            tags = json.dumps(item["tags"], ensure_ascii=False)
             if item["title"] in existing_titles:
+                db.execute(
+                    """UPDATE articles
+                          SET category = ?, summary = ?, content = ?, tags = ?, `date` = ?, read_time = ?
+                        WHERE title = ? AND is_custom = 0""",
+                    (
+                        item["category"],
+                        item["summary"],
+                        item["content"],
+                        tags,
+                        item["date"],
+                        item["read_time"],
+                        item["title"],
+                    ),
+                )
                 continue
             db.execute(
                 """INSERT INTO articles (category, title, summary, content, tags, `date`, read_time, is_custom)
@@ -182,7 +198,7 @@ def init_db() -> None:
                     item["title"],
                     item["summary"],
                     item["content"],
-                    json.dumps(item["tags"], ensure_ascii=False),
+                    tags,
                     item["date"],
                     item["read_time"],
                 ),

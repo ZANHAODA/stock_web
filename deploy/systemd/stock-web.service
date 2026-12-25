@@ -1,0 +1,27 @@
+# 不用 Docker 时，用 systemd 直接托管（Oracle / 腾讯云轻量均可）
+# 步骤：
+#   1. 代码放 /opt/stock_web，建虚拟环境并装依赖
+#        python3 -m venv .venv && .venv/bin/pip install -r backend/requirements.txt
+#   2. cp deploy/systemd/stock-web.service /etc/systemd/system/
+#   3. systemctl daemon-reload && systemctl enable --now stock-web
+#   4. 前面用 Caddy/Nginx 反代 127.0.0.1:8000 并配置 HTTPS
+
+[Unit]
+Description=Stock Web (FastAPI + SQLite)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/stock_web
+Environment=TZ=Asia/Shanghai
+# SQLite 单写锁：固定单 worker；数据文件在 backend/data/stock_web.db
+ExecStart=/opt/stock_web/.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --workers 1
+Restart=always
+RestartSec=5
+# 日志交给 journald
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

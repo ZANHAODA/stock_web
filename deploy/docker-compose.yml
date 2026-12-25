@@ -1,0 +1,64 @@
+# 一键部署：web（FastAPI + SQLite） + caddy（自动 HTTPS） + backup（每日备份）
+# 使用：cp .env.example .env && 修改 DOMAIN，然后 docker compose up -d --build
+
+services:
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: stock-web:latest
+    container_name: stock-web
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      # SQLite 数据库持久化；容器重建不丢数据
+      - ../backend/data:/app/backend/data
+    ports:
+      # 只绑定本机，对外统一走 Caddy；如需直连调试可改成 "8000:8000"
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/health',timeout=3)
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: stock-web-caddy
+    restart: unless-stopped
+    depends_on:
+      - web
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  backup:
+    image: alpine:3.20
+    container_name: stock-web-backup
+    restart: unless-stopped
+    depends_on:
+      - web
+    volumes:
+      - ../backend/data:/data:ro
+      - ./backup.sh:/scripts/backup.sh:ro
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    # 首次启动装 sqlite3，之后每 24 小时备份一次；保留天数见 backup.sh
+    command:
+      - apk add --no-cache sqlite >/dev/null 2>&1; while true; do sh /scripts/backup.sh || true; sleep 86400; done
+
+volumes:
+  caddy_data:
+  caddy_config:

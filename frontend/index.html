@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>智投研习社 V2.0 | A股·美股实时行情看盘与炒股知识库</title>
+  <!-- Tailwind CSS 与 ECharts 通过 CDN 引入 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js"></script>
+  <link rel="stylesheet" href="./css/style.css?v=20261225-ui3">
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+
+  <!-- 顶部导航栏 -->
+  <header class="site-header sticky top-0 z-30 bg-slate-900/90 backdrop-blur border-b border-slate-800">
+    <div class="header-inner max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
+      <div class="brand flex items-center space-x-3 cursor-pointer" id="brand-logo">
+        <div class="brand-icon w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-xl">📈</div>
+        <div class="whitespace-nowrap">
+          <span class="font-bold text-lg sm:text-xl tracking-tight text-white">智投研习社</span>
+          <span class="brand-version hidden sm:inline-block text-xs text-indigo-300 bg-indigo-950 border border-indigo-800/60 px-2 py-0.5 rounded ml-1">V2.0 实时数据版</span>
+        </div>
+      </div>
+
+      <!-- 导航菜单 -->
+      <nav class="flex" id="nav-tabs" aria-label="主导航">
+        <button data-cat="all" class="nav-btn whitespace-nowrap shrink-0 px-3.5 py-2 rounded-lg text-sm font-medium bg-indigo-600 text-white">全部研报</button>
+        <button data-cat="ashare" class="nav-btn whitespace-nowrap shrink-0 px-3.5 py-2 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800">A股分析</button>
+        <button data-cat="usstock" class="nav-btn whitespace-nowrap shrink-0 px-3.5 py-2 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800">美股分析</button>
+        <button data-cat="kb" class="nav-btn whitespace-nowrap shrink-0 px-3.5 py-2 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800">炒股百科</button>
+        <button data-cat="fortune" class="nav-btn whitespace-nowrap shrink-0 px-3.5 py-2 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800">🔮 股票算命</button>
+        <button data-cat="quant" class="nav-btn whitespace-nowrap shrink-0 px-3.5 py-2 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800">📐 量化回测</button>
+        <button data-cat="saved" class="nav-btn whitespace-nowrap shrink-0 px-3.5 py-2 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800">⭐ 收藏 (<span id="saved-count">0</span>)</button>
+      </nav>
+
+      <!-- 右侧操作区 -->
+      <div class="header-actions flex items-center gap-2">
+        <span id="data-status" class="hidden sm:flex items-center gap-2 text-xs text-slate-400 bg-slate-800/60 border border-slate-700 px-2.5 py-1.5 rounded-lg">
+          <span id="status-dot" class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
+          <span id="status-text">连接中...</span>
+        </span>
+        <button id="btn-publish" class="text-xs sm:text-sm bg-indigo-600 hover:bg-indigo-500 text-white font-medium px-3 py-1.5 rounded-lg transition flex items-center gap-1">
+          <span>✍️</span> <span>写复盘</span>
+        </button>
+        <button id="color-mode-btn" class="text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2.5 py-1.5 rounded-lg transition" aria-label="切换红绿涨跌配色">
+          <span id="color-mode-full" class="color-mode-full">红涨绿跌 (A股)</span>
+          <span id="color-mode-short" class="color-mode-short">红涨绿跌</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 后端连接异常提示条 -->
+  <div id="backend-alert" class="hidden bg-rose-950/70 border-b border-rose-900 text-rose-200 text-xs">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-between gap-3">
+      <span id="backend-alert-text">无法连接后端行情服务</span>
+      <button id="retry-btn" class="shrink-0 px-3 py-1 rounded border border-rose-700 hover:bg-rose-900/60 transition">重试连接</button>
+    </div>
+  </div>
+
+  <!-- 主体内容区 -->
+  <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5 sm:space-y-6">
+
+    <!-- 交互式 K 线技术分析工作台 -->
+    <!-- 主要指数行情：A股/美股核心指数，含迷你走势，点击切换下方推演台 -->
+    <section id="section-index" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 mb-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold flex items-center gap-2">
+            <span>📊 主要指数行情</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700" id="index-grid-count">--</span>
+          </h2>
+          <p class="text-xs text-slate-400 mt-1">上证、深证、创业板、沪深300 与标普500、纳斯达克、道琼斯，行情每 10 秒刷新，点击卡片可切换到下方推演台</p>
+        </div>
+        <span class="text-xs text-slate-500" id="index-grid-status">加载中...</span>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3" id="index-grid"></div>
+    </section>
+
+    <section id="section-kline" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold flex items-center gap-2">
+            <span>📊 实战 K 线与均线推演台</span>
+            <span id="chart-market-tag" class="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">加载中</span>
+          </h2>
+          <p id="chart-stock-desc" class="text-xs text-slate-400 mt-1">数据来自后端实时行情接口，支持日/周/月线切换、滚轮缩放、悬停查看开高低收与自定义均线</p>
+        </div>
+        <!-- 标的切换按钮组（由 watchlist 接口动态渲染） -->
+        <div class="flex flex-nowrap gap-2 w-full lg:w-auto lg:max-w-2xl overflow-x-auto pb-1" id="stock-selector">
+          <span class="text-xs text-slate-500">标的加载中...</span>
+        </div>
+      </div>
+
+      <!-- 周期切换 + 均线多选（周期按钮与均线按钮由 app.js 渲染） -->
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2 mb-3 text-xs">
+        <div class="flex items-center gap-1.5">
+          <span class="text-slate-500">周期</span>
+          <div class="flex gap-1" id="period-tabs"></div>
+        </div>
+        <div class="hidden sm:block w-px h-4 bg-slate-700"></div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-slate-500">均线</span>
+          <div class="flex flex-wrap gap-1" id="ma-tabs"></div>
+        </div>
+        <!-- 标的搜索：输入代码或名称即可切换上方 K 线 -->
+        <div class="relative ml-auto w-full sm:w-56">
+          <input id="kline-search" type="text" placeholder="搜索代码或名称切换标的"
+            class="w-full bg-slate-950 border border-slate-700 rounded-lg pl-7 pr-2 py-1.5 text-[11px] text-slate-100 focus:outline-none focus:border-indigo-500">
+          <span class="absolute left-2 top-1.5 text-slate-500 text-[11px]">🔍</span>
+          <div id="kline-suggest" class="hidden absolute left-0 right-0 z-30 mt-1 bg-slate-900 border border-slate-700 rounded-lg p-1 max-h-56 overflow-y-auto shadow-xl"></div>
+        </div>
+      </div>
+
+      <!-- ECharts 容器 -->
+      <div id="kline-chart" class="w-full h-80 sm:h-96 rounded-xl bg-slate-950/60 border border-slate-800/80 p-2"></div>
+
+      <!-- 图表下方技术要点提示 -->
+      <div id="chart-analysis-tip" class="mt-3 text-xs bg-slate-950 border border-slate-800 rounded-lg px-4 py-2.5 text-slate-300">
+        💡 <b>看盘要点：</b> 正在获取实时 K 线数据...
+      </div>
+    </section>
+
+    <!-- 板块热点：行业板块 / 概念板块涨幅榜（东方财富数据） -->
+    <section id="section-sector" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 mb-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold flex items-center gap-2">
+            <span>🔥 板块热点</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">按涨跌幅排序</span>
+          </h2>
+          <p class="text-xs text-slate-400 mt-1">行业与概念板块实时涨幅榜，含领涨股与资金数据，每 60 秒刷新</p>
+        </div>
+        <span class="text-xs text-slate-500" id="sector-status">加载中...</span>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs font-bold text-slate-200">📦 行业板块 TOP 10</h3>
+            <span class="text-[11px] text-slate-500" id="sector-industry-meta">--</span>
+          </div>
+          <div id="sector-industry" class="space-y-0.5">
+            <div class="text-xs text-slate-500 py-6 text-center">板块数据加载中...</div>
+          </div>
+        </div>
+        <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs font-bold text-slate-200">💡 概念板块 TOP 10</h3>
+            <span class="text-[11px] text-slate-500" id="sector-concept-meta">--</span>
+          </div>
+          <div id="sector-concept" class="space-y-0.5">
+            <div class="text-xs text-slate-500 py-6 text-center">板块数据加载中...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 板块成分股：点击上方任一板块后展开实时行情 -->
+      <div id="sector-detail" class="hidden mt-4 bg-slate-950/60 border border-slate-800 rounded-xl p-3">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-xs font-bold text-slate-200" id="sector-detail-title">板块成分股行情</h3>
+          <button id="sector-detail-close" class="text-[11px] text-slate-400 hover:text-slate-200">收起</button>
+        </div>
+        <div class="space-y-0.5" id="sector-detail-list"></div>
+      </div>
+    </section>
+
+    <!-- 美股板块与热门标的：仅在美股分析视图显示 -->
+    <section id="section-us" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold flex items-center gap-2">
+            <span>🇺🇸 美股板块与热门标的</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700" id="us-total">--</span>
+          </h2>
+          <p class="text-xs text-slate-400 mt-1">九大行业板块等权涨跌与领涨股，覆盖科技、半导体、金融、能源、医疗、消费、中概等热门标的，点击板块筛选、点击个股切换上方 K 线</p>
+        </div>
+        <span class="text-xs text-slate-500" id="us-status">加载中...</span>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2" id="us-sectors"></div>
+      <div class="mt-4 space-y-3" id="us-stocks"></div>
+    </section>
+
+    <!-- 全市场股票行情：A股 5000+ 只，支持搜索与分页，点击切换上方 K 线 -->
+    <section id="section-market" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold flex items-center gap-2">
+            <span>🔎 全市场股票行情</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">A股全市场</span>
+          </h2>
+          <p class="text-xs text-slate-400 mt-1">按涨跌幅排序的 A 股实时行情，支持代码/名称搜索，点击任意股票切换上方 K 线台</p>
+        </div>
+        <div class="relative shrink-0">
+          <input type="text" id="stock-search" placeholder="搜索代码或名称，如 600519 / 茅台"
+            class="w-60 sm:w-72 bg-slate-950 border border-slate-700 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500">
+          <span class="absolute left-2.5 top-1.5 text-slate-500 text-xs">🔍</span>
+        </div>
+      </div>
+      <div class="flex items-center justify-between text-[11px] text-slate-500 mb-2 gap-2">
+        <span id="stock-list-status">加载中...</span>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="stock-prev" class="px-2.5 py-1 rounded border border-slate-700 hover:bg-slate-800 disabled:opacity-40">上一页</button>
+          <span id="stock-page-info" class="tabular">--</span>
+          <button id="stock-next" class="px-2.5 py-1 rounded border border-slate-700 hover:bg-slate-800 disabled:opacity-40">下一页</button>
+        </div>
+      </div>
+      <div class="space-y-0.5" id="stock-list">
+        <div class="text-xs text-slate-500 py-6 text-center">正在加载全市场行情...</div>
+      </div>
+    </section>
+
+    <!-- 股票算命：按上市时间的四柱八字做趣味解读（娱乐内容） -->
+    <section id="section-fortune" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold flex items-center gap-2">
+            <span>🔮 股票算命</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800">娱乐向 · 非投资建议</span>
+          </h2>
+          <p class="text-xs text-slate-400 mt-1">输入股票代码或名称，按其上市日期换算交易所真太阳时，排出四柱八字，做拟人化的“性格”与“走势”解读</p>
+        </div>
+        <div class="relative shrink-0">
+          <input type="text" id="fortune-search" placeholder="搜索股票，如 600519 / 茅台"
+            class="w-60 sm:w-72 bg-slate-950 border border-slate-700 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-amber-500">
+          <span class="absolute left-2.5 top-1.5 text-slate-500 text-xs">🔍</span>
+        </div>
+      </div>
+
+      <div id="fortune-suggest" class="hidden mb-3 bg-slate-950 border border-slate-800 rounded-xl p-2 max-h-56 overflow-y-auto space-y-0.5"></div>
+
+      <div id="fortune-result" class="text-xs text-slate-500 py-10 text-center border border-dashed border-slate-800 rounded-xl">
+        输入并选择一只 A 股，开始算命 🔮
+      </div>
+    </section>
+
+    <!-- 量化策略回测：自然语言描述 -> 策略 -> 回测结果 -->
+    <section id="section-quant" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold flex items-center gap-2">
+            <span>📐 量化策略回测</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-800">学习演示 · 非投资建议</span>
+          </h2>
+          <p class="text-xs text-slate-400 mt-1">用中文描述你的策略（均线金叉、MACD、突破、RSI、止损止盈），自动生成规则并做简化日线回测</p>
+        </div>
+        <div class="shrink-0 self-start text-[11px] text-slate-500 bg-slate-950/60 border border-slate-800 rounded-lg px-2.5 py-1.5">
+          支持 A股 / 美股 · 41 个策略模板
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 mb-3">
+        <div class="lg:col-span-2">
+          <label class="block text-[11px] text-slate-500 mb-1">策略描述</label>
+          <textarea id="quant-text" rows="3" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500">5日均线上穿20日均线买入，下穿卖出，止损8%</textarea>
+          <div class="grid grid-cols-2 gap-2 mt-2">
+            <div>
+              <label class="block text-[11px] text-slate-500 mb-1">开始日期</label>
+              <input id="quant-start" type="date" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500">
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-500 mb-1">结束日期</label>
+              <input id="quant-end" type="date" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500">
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-1.5 mt-1.5" id="quant-ranges">
+            <button data-range="1" class="text-[11px] px-2 py-1 rounded border border-slate-700 text-slate-300 hover:bg-slate-800">近 1 年</button>
+            <button data-range="3" class="text-[11px] px-2 py-1 rounded border border-slate-700 text-slate-300 hover:bg-slate-800">近 3 年</button>
+            <button data-range="5" class="text-[11px] px-2 py-1 rounded border border-slate-700 text-slate-300 hover:bg-slate-800">近 5 年</button>
+            <button data-range="0" class="text-[11px] px-2 py-1 rounded border border-slate-700 text-slate-300 hover:bg-slate-800">最大区间</button>
+          </div>
+          <div id="quant-templates" class="mt-2 space-y-1.5 max-h-52 overflow-y-auto pr-1">
+            <div class="text-[11px] text-slate-500">策略模板加载中...</div>
+          </div>
+        </div>
+        <div class="space-y-2">
+          <div class="relative">
+            <label class="block text-[11px] text-slate-500 mb-1">回测标的（支持 A股 / 美股）</label>
+            <input id="quant-stock" type="text" autocomplete="off" value="贵州茅台 · 600519.SH"
+              placeholder="搜索代码或名称，如 600519 / 茅台 / AAPL"
+              class="w-full bg-slate-950 border border-slate-700 rounded-lg pl-8 pr-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500">
+            <span class="absolute left-2.5 top-[26px] text-slate-500 text-xs">🔍</span>
+            <div id="quant-suggest" class="hidden absolute left-0 right-0 z-30 mt-1 bg-slate-900 border border-slate-700 rounded-xl p-2 max-h-56 overflow-y-auto space-y-0.5 shadow-xl"></div>
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-500 mb-1">初始资金（元）</label>
+            <input id="quant-capital" type="number" value="100000" min="10000" step="10000"
+              class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500">
+          </div>
+          <button id="quant-run" class="w-full px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium">开始回测</button>
+        </div>
+      </div>
+
+      <div id="quant-result" class="text-xs text-slate-500 py-10 text-center border border-dashed border-slate-800 rounded-xl">
+        描述你的策略并点击「开始回测」📐
+      </div>
+    </section>
+
+    <!-- 下半部分：左研报列表 + 右侧知识词典与工具箱 -->
+    <div id="section-articles" class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+
+      <!-- 左侧：文章与研报列表 (占2列) -->
+      <div class="lg:col-span-2 space-y-5">
+        <!-- 炒股知识体系：按主题分类的知识点入口 -->
+        <section class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <div class="flex items-start justify-between gap-3 mb-3">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold flex items-center gap-2">
+                <span>📚 炒股知识体系</span>
+                <span class="hidden md:inline text-[11px] font-normal text-slate-500">入门 → 技术 → 指标 → 量价 → 基本面 → 风控 → 规则</span>
+              </h2>
+              <p class="text-xs text-slate-400 mt-1">按主题汇总的知识点，点击卡片即可筛选对应文章，边看行情边补体系</p>
+            </div>
+            <span class="shrink-0 text-xs text-slate-500" id="kb-total">--</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2" id="kb-topics"></div>
+        </section>
+
+        <!-- 文章搜索与结果统计 -->
+        <div class="flex flex-col md:flex-row gap-3 justify-between items-center bg-slate-900 p-4 rounded-xl border border-slate-800">
+          <div class="relative w-full sm:w-80">
+            <input type="text" id="search-input" placeholder="搜索 均线、市盈率、英伟达、红利..."
+              class="w-full bg-slate-950 border border-slate-700 rounded-lg pl-9 pr-4 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500">
+            <span class="absolute left-3 top-2.5 text-slate-500 text-sm">🔍</span>
+          </div>
+          <span class="text-xs text-slate-400" id="result-stats">加载中...</span>
+        </div>
+
+        <!-- 文章列表容器（由后端接口渲染） -->
+        <div id="article-list" class="space-y-4">
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-12 text-center text-slate-400 text-sm">正在加载研报...</div>
+        </div>
+      </div>
+
+      <!-- 右侧：指标速查词典 + 工具箱 (占1列) -->
+      <aside class="sidebar space-y-6">
+
+        <!-- 炒股核心指标速查词典 -->
+        <div class="bg-slate-900 rounded-xl p-5 border border-slate-800">
+          <h3 class="font-bold text-base mb-3 flex items-center gap-2">📖 核心指标/术语速查</h3>
+          <div class="flex flex-wrap gap-1.5 mb-3" id="glossary-tabs"></div>
+          <div id="glossary-content" class="bg-slate-950 border border-slate-800 rounded-lg p-3.5 text-xs text-slate-300 leading-relaxed min-h-[110px]"></div>
+        </div>
+
+        <!-- A股 vs 美股 交易规则速查卡 -->
+        <div class="bg-slate-900 rounded-xl p-5 border border-slate-800">
+          <h3 class="font-bold text-base mb-3 flex items-center gap-2">⚡ A股 vs 美股 机制对比</h3>
+          <div class="text-xs space-y-2.5 text-slate-300">
+            <div class="rule-row flex justify-between py-1.5 border-b border-slate-800">
+              <span class="text-slate-400">交割制度</span>
+              <span>A股 <b>T+1</b> / 美股 <b>T+0</b></span>
+            </div>
+            <div class="rule-row flex justify-between py-1.5 border-b border-slate-800">
+              <span class="text-slate-400">涨跌幅限制</span>
+              <span>10%·20% / 美股<b>无涨跌幅</b></span>
+            </div>
+            <div class="rule-row flex justify-between py-1.5 border-b border-slate-800">
+              <span class="text-slate-400">最小单位</span>
+              <span>A股 <b>100股</b> / 美股 <b>1股起</b></span>
+            </div>
+            <div class="rule-row flex justify-between py-1">
+              <span class="text-slate-400">交易时间(夏令)</span>
+              <span>9:30-15:00 / 21:30-04:00</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 复利收益计算器 -->
+        <div class="bg-slate-900 rounded-xl p-5 border border-slate-800">
+          <h3 class="font-bold text-base mb-3">🧮 复利收益速算器</h3>
+          <div class="space-y-3 text-sm">
+            <div>
+              <label class="text-xs text-slate-400 block mb-1">初始本金</label>
+              <input type="number" id="calc-principal" value="100000" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5">
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="text-xs text-slate-400 block mb-1">年化收益率 (%)</label>
+                <input type="number" id="calc-rate" value="15" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5">
+              </div>
+              <div>
+                <label class="text-xs text-slate-400 block mb-1">年限 (年)</label>
+                <input type="number" id="calc-years" value="10" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5">
+              </div>
+            </div>
+            <button id="calc-btn" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-2 rounded-lg transition">
+              计算期末总资产
+            </button>
+            <div id="calc-result" class="bg-slate-950 p-3 rounded-lg border border-slate-800 text-center hidden">
+              <div class="text-xs text-slate-400">期末预计总资产</div>
+              <div class="text-xl font-bold text-indigo-400 mt-1" id="calc-total">--</div>
+              <div class="text-xs text-slate-500 mt-0.5" id="calc-profit">--</div>
+            </div>
+          </div>
+        </div>
+
+      </aside>
+    </div>
+  </main>
+
+  <!-- 弹窗 1：文章阅读详情 Modal -->
+  <div id="article-modal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="p-5 border-b border-slate-800 flex justify-between items-start">
+        <div>
+          <span id="modal-badge" class="text-xs px-2.5 py-0.5 rounded font-medium">分类</span>
+          <h2 id="modal-title" class="text-xl font-bold mt-2 text-white">文章标题</h2>
+          <div id="modal-meta" class="text-xs text-slate-400 mt-1">发布日期</div>
+        </div>
+        <button data-close="article-modal" class="text-slate-400 hover:text-white text-2xl leading-none px-2">&times;</button>
+      </div>
+      <div id="modal-body" class="p-6 overflow-y-auto text-slate-200 space-y-4 leading-relaxed text-sm"></div>
+      <div class="p-4 border-t border-slate-800 bg-slate-950 flex justify-between items-center">
+        <div class="flex gap-2">
+          <button id="modal-save-btn" class="px-4 py-1.5 rounded-lg text-sm border border-slate-700 hover:bg-slate-800 transition">☆ 收藏文章</button>
+          <button id="modal-delete-btn" class="hidden px-3 py-1.5 rounded-lg text-sm bg-rose-950/60 text-rose-300 border border-rose-800 hover:bg-rose-900/60 transition">🗑 删除笔记</button>
+        </div>
+        <button data-close="article-modal" class="px-5 py-1.5 rounded-lg text-sm bg-indigo-600 hover:bg-indigo-500 text-white">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗 2：发布复盘 / 写研报笔记 Modal -->
+  <div id="publish-modal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-xl w-full overflow-hidden shadow-2xl">
+      <div class="p-5 border-b border-slate-800 flex justify-between items-center">
+        <h2 class="text-lg font-bold text-white">✍️ 撰写投研笔记 / 每日复盘</h2>
+        <button data-close="publish-modal" class="text-slate-400 hover:text-white text-2xl leading-none">&times;</button>
+      </div>
+      <form id="publish-form" class="p-5 space-y-4 text-sm">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">所属板块</label>
+            <select id="pub-category" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-100">
+              <option value="ashare">A股深度分析</option>
+              <option value="usstock">美股深度分析</option>
+              <option value="knowledge">炒股入门必修</option>
+              <option value="ta">技术分析</option>
+              <option value="indicator">指标战法</option>
+              <option value="volume">量价与筹码</option>
+              <option value="fundamental">基本面与估值</option>
+              <option value="strategy">策略与风控</option>
+              <option value="rules">市场规则</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">标签 (用逗号分隔)</label>
+            <input type="text" id="pub-tags" placeholder="例如：半导体, 财报复盘" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2">
+          </div>
+        </div>
+        <div>
+          <label class="text-xs text-slate-400 block mb-1">文章标题</label>
+          <input type="text" id="pub-title" placeholder="输入复盘或分析标题..." required maxlength="120" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2">
+        </div>
+        <div>
+          <label class="text-xs text-slate-400 block mb-1">核心摘要 (列表展示)</label>
+          <input type="text" id="pub-summary" placeholder="一句话概括核心观点..." required maxlength="300" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2">
+        </div>
+        <div>
+          <label class="text-xs text-slate-400 block mb-1">正文内容 (支持换行分段)</label>
+          <textarea id="pub-content" rows="5" placeholder="记录你的交易逻辑、支撑阻力位或财报数据拆解..." required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"></textarea>
+        </div>
+        <p id="pub-error" class="hidden text-xs text-rose-400"></p>
+        <div class="flex justify-end gap-3 pt-2">
+          <button type="button" data-close="publish-modal" class="px-4 py-2 rounded-lg border border-slate-700 hover:bg-slate-800">取消</button>
+          <button type="submit" id="pub-submit" class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-medium disabled:opacity-60">立即发布</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 轻提示 -->
+  <div id="toast" class="hidden"></div>
+
+  <!-- 页脚 -->
+  <footer class="border-t border-slate-800 py-6 mt-8 text-center text-xs text-slate-500">
+    智投研习社 V2.0 | 前后端分离：FastAPI 行情网关（东方财富实时数据）+ 静态前端（Tailwind + ECharts）
+  </footer>
+
+  <script type="module" src="./js/app.js?v=20261225-ui3"></script>
+</body>
+</html>

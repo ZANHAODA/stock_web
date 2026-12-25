@@ -1,0 +1,17 @@
+# Caddy 反向代理：自动申请并续期 HTTPS 证书
+# DOMAIN 由 docker-compose 的 .env 注入；DNS 需先解析到本机公网 IP
+{$DOMAIN:localhost} {
+	encode gzip zstd
+	reverse_proxy web:8000
+
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

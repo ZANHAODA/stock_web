@@ -1,0 +1,12 @@
+# 构建上下文最小化：数据与备份不进镜像
+backend/data
+backend/__pycache__
+backend/**/__pycache__
+**/*.pyc
+backend/.env
+.env
+deploy/backups
+deploy/*.md
+.git
+.gitignore
+README.md
